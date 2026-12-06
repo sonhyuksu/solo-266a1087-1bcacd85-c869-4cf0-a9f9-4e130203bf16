@@ -1,0 +1,212 @@
+{
+  "base_url": "http://127.0.0.1:8124",
+  "generated_at": "2026-12-06T18:28:26",
+  "checks_total": 39,
+  "checks_passed": 39,
+  "timings_s": {
+    "ready_after_publish_ms": 5.7,
+    "wait_stale_s": 8.11,
+    "slow_burst_total_s": 0.21
+  },
+  "versions": {
+    "v1": "v0001",
+    "v2": "v0002"
+  },
+  "checks": [
+    {
+      "name": "无完成发布时 /api/ready 503",
+      "ok": true,
+      "detail": "status=503"
+    },
+    {
+      "name": "无发布时原因 no_completed_publish",
+      "ok": true,
+      "detail": "no_completed_publish"
+    },
+    {
+      "name": "进程存活接口 /api/health 始终 200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "发布后首次探针 200（发布完成即启动新版核验）",
+      "ok": true,
+      "detail": "status=200 reason=ready"
+    },
+    {
+      "name": "受检版本 = 最后一次完成的发布",
+      "ok": true,
+      "detail": "inspected=v0001 want=v0001"
+    },
+    {
+      "name": "核验通过且核验龄 < 8s",
+      "ok": true,
+      "detail": "age=0.1"
+    },
+    {
+      "name": "等待核验结果超过 8s 有效期",
+      "ok": true,
+      "detail": "fresh 未变为 False"
+    },
+    {
+      "name": "注入后有效期满的探针先 503（等待新一轮）",
+      "ok": true,
+      "detail": "status=503 reason=verification_pending"
+    },
+    {
+      "name": "慢盘并发探针全部 503",
+      "ok": true,
+      "detail": "results=[(503, 'verification_pending', 203.6, 2), (503, 'verification_pending', 207.3, 2), (503, 'verification_pending', 206.0, 2), (503, 'verification_pending', 204.7, 2), (503, 'verification_pending', 203.3, 2), (503, 'verification_pending', 207.5, 2), (503, 'verification_pending', 205.6, 2), (503, 'verification_pending', 203.0, 2)]"
+    },
+    {
+      "name": "慢盘并发探针各自在 200ms 预算内返回（<=400ms 含网络余量）",
+      "ok": true,
+      "detail": "max_ms=207.5"
+    },
+    {
+      "name": "慢盘并发探针共用同一轮核验",
+      "ok": true,
+      "detail": "round_ids=[2]"
+    },
+    {
+      "name": "注入被该轮消费并清空",
+      "ok": true,
+      "detail": "{\"delay_ms\": 0.0, \"tile_read_fault\": false}"
+    },
+    {
+      "name": "上一轮注入记录为 1200ms",
+      "ok": true,
+      "detail": "{\"applied_at\": \"2026-12-06T18:27:59.864+00:00\", \"delay_ms\": 1200.0, \"round_id\": 2, \"tile_read_fault\": false, \"version\": \"v0001\"}"
+    },
+    {
+      "name": "慢盘核验完成后探针恢复 200",
+      "ok": true,
+      "detail": "status=200 reason=ready"
+    },
+    {
+      "name": "等待核验结果超过 8s 有效期",
+      "ok": true,
+      "detail": "fresh 未变为 False"
+    },
+    {
+      "name": "换版场景：慢轮已启动且探针 503",
+      "ok": true,
+      "detail": "status=503 reason=verification_pending"
+    },
+    {
+      "name": "核验进行中发布成功",
+      "ok": true,
+      "detail": "v0002"
+    },
+    {
+      "name": "换版后探针的通过结果只来自 v2 自己的核验轮",
+      "ok": true,
+      "detail": "status=200 verified=v0002 round_version=v0002"
+    },
+    {
+      "name": "换版后受检版本已切到新版",
+      "ok": true,
+      "detail": "inspected=v0002 want=v0002"
+    },
+    {
+      "name": "旧版 v1 的核验轮确实存在且已结束（但其结果不被 v2 采用）",
+      "ok": true,
+      "detail": "[{\"age_ms\": 17964.6, \"checks\": {\"error\": null, \"error_code\": null, \"expected_index_sha256\": \"806b8cf2c6fa617553ecd1266c1db82962868b381415d00be1baaf0ce0169c98\", \"index_pointer_present\": true, \"index_pointer_version\": \"v0001\", \"index_present\": true, \"index_sha256\": \"806b8cf2c6fa617553ecd1266c1db829628"
+    },
+    {
+      "name": "等待核验结果超过 8s 有效期",
+      "ok": true,
+      "detail": "fresh 未变为 False"
+    },
+    {
+      "name": "读故障轮进行中返回 503",
+      "ok": true,
+      "detail": "status=503"
+    },
+    {
+      "name": "注入读故障的轮次失败",
+      "ok": true,
+      "detail": "{\"age_ms\": 3.9, \"checks\": {\"error\": \"读取瓦片 2/1/1.png 时发生注入的读故障\", \"error_code\": \"tile_read_fault\", \"expected_index_sha256\": \"da6b64b3d9b27b55d2e0fa095f78b20fa4d54861404369d3b41245f6911f450a\", \"index_pointer_present\": true, \"index_pointer_version\": \"v0002\", \"index_present\": true, \"index_sha256\": \"da6b6"
+    },
+    {
+      "name": "失败原因为 tile_read_fault",
+      "ok": true,
+      "detail": "tile_read_fault"
+    },
+    {
+      "name": "故障卷的检查明细包含注入读故障",
+      "ok": true,
+      "detail": "[{\"path\": \"2/1/1.png\", \"problem\": \"injected_read_fault\"}]"
+    },
+    {
+      "name": "故障轮结束后首个探针 503 并如实报告原因",
+      "ok": true,
+      "detail": "status=503 reason=verification_failed"
+    },
+    {
+      "name": "读故障后自动恢复 200",
+      "ok": true,
+      "detail": "status=200 reason=ready"
+    },
+    {
+      "name": "自动恢复的核验轮未再带读故障",
+      "ok": true,
+      "detail": "{\"age_ms\": 0.1, \"checks\": {\"error\": null, \"error_code\": null, \"expected_index_sha256\": \"da6b64b3d9b27b55d2e0fa095f78b20fa4d54861404369d3b41245f6911f450a\", \"index_pointer_present\": true, \"index_pointer"
+    },
+    {
+      "name": "恢复后注入已清空（一次性消费）",
+      "ok": true,
+      "detail": "{\"delay_ms\": 0.0, \"tile_read_fault\": false}"
+    },
+    {
+      "name": "等待核验结果超过 8s 有效期",
+      "ok": true,
+      "detail": "fresh 未变为 False"
+    },
+    {
+      "name": "索引卷指针回退时探针 503",
+      "ok": true,
+      "detail": "status=503"
+    },
+    {
+      "name": "未通过原因是 current_pointer_mismatch",
+      "ok": true,
+      "detail": "current_pointer_mismatch"
+    },
+    {
+      "name": "未通过原因记录了两卷指针的实际版本",
+      "ok": true,
+      "detail": "{\"tiles\": \"v0002\", \"index\": \"v0001\"}"
+    },
+    {
+      "name": "指针修复后探针恢复 200",
+      "ok": true,
+      "detail": "status=200 reason=ready"
+    },
+    {
+      "name": "未就绪期间 /api/health 仍 200（存活不受就绪影响）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "状态接口给出受检版本、注入与探针统计",
+      "ok": true,
+      "detail": "[\"current_round\", \"endpoint\", \"fresh\", \"fresh_window_s\", \"last_applied_injection\", \"last_probe\", \"latest\", \"message\", \"pending_injection\", \"probe_wait_budget_ms\", \"publishing\", \"rounds\", \"state\", \"stats\", \"verified_age_ms\", \"version\"]"
+    },
+    {
+      "name": "探针等待预算为 200ms",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "核验有效期 8s",
+      "ok": true,
+      "detail": "8.0"
+    },
+    {
+      "name": "探针统计含 200/503 计数",
+      "ok": true,
+      "detail": "{\"probes_not_ready\": 17, \"probes_ready\": 5, \"probes_shared_round\": 14, \"probes_total\": 22, \"publish_windows\": 2, \"rounds_failed\": 3, \"rounds_ok\": 5, \"rounds_started\": 8}"
+    }
+  ]
+}

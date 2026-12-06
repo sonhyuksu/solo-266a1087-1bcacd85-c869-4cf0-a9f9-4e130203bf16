@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config, storage
+from .readiness import ReadinessVerifier
 
 
 # --------------------------------------------------------------------------- #
@@ -159,6 +160,8 @@ class DrillEngine:
 
         self._load_state()
         self.meter.peak = int(self.stats.get("peak_intermediate_bytes", 0))
+        # 就绪核验：以“最后一次完成的发布”为受检版本（在台账加载之后创建）
+        self.readiness = ReadinessVerifier(self)
         self._log("引擎已启动，两个 PVC 卷与快照目录就绪", "ok")
 
     # --------------------------- 持久化 --------------------------- #
@@ -242,6 +245,10 @@ class DrillEngine:
             self._persist_locked()
             return dict(self.settings)
 
+    def set_readiness_injection(self, patch: dict) -> dict:
+        """设置“下一轮核验”的延时 / 瓦片读取故障（一次性）。"""
+        return self.readiness.set_injection(patch)
+
     # --------------------------- 发布 --------------------------- #
     def publish(self, slow_ms: float = 0.0) -> dict:
         # 快速路径：停写中直接拒绝（计数在锁内补记）
@@ -250,40 +257,53 @@ class DrillEngine:
             raise WriteStopped("停写窗口内禁止发布；到达停写上限后会自动恢复写入")
 
         with self.write_lock:
-            with self.state_lock:
-                if self.stop is not None and self.stop.active:
-                    self._reject_write_locked()
-                    raise WriteStopped("停写窗口内禁止发布；到达停写上限后会自动恢复写入")
-                self.publish_seq += 1
-                seq = self.publish_seq
-                published_at = _now_iso()
-                if slow_ms > 0:
-                    time.sleep(min(float(slow_ms), 5000) / 1000.0)
+            readiness_started = False
+            try:
+                with self.state_lock:
+                    if self.stop is not None and self.stop.active:
+                        self._reject_write_locked()
+                        raise WriteStopped("停写窗口内禁止发布；到达停写上限后会自动恢复写入")
+                    self.publish_seq += 1
+                    seq = self.publish_seq
+                    published_at = _now_iso()
+                    if slow_ms > 0:
+                        time.sleep(min(float(slow_ms), 5000) / 1000.0)
 
-            release = storage.publish_release(seq, published_at)
+                # 指针切换期间：就绪探针不再采信旧版核验结果
+                self.readiness.publish_started()
+                readiness_started = True
 
-            record = {
-                "version": release.version,
-                "seq": release.seq,
-                "published_at": release.published_at,
-                "tile_count": len(release.tiles),
-                "index_bytes": release.index_bytes,
-                "tiles_bytes": release.tiles_bytes,
-                "total_bytes": release.total_bytes,
-                "index_sha256": release.index_sha256,
-                "tiles": release.tiles,
-            }
-            with self.state_lock:
-                self.publishes.append(record)
-                self.stats["publishes_total"] += 1
-                self._log(
-                    f"发布完成 {record['version']}：{record['tile_count']} 张瓦片，"
-                    f"共 {record['total_bytes']:,} 字节（索引 {record['index_bytes']:,} / "
-                    f"瓦片 {record['tiles_bytes']:,}）",
-                    "ok",
-                )
-                self._persist_locked()
-            return copy.deepcopy(record)
+                release = storage.publish_release(seq, published_at)
+
+                record = {
+                    "version": release.version,
+                    "seq": release.seq,
+                    "published_at": release.published_at,
+                    "tile_count": len(release.tiles),
+                    "index_bytes": release.index_bytes,
+                    "tiles_bytes": release.tiles_bytes,
+                    "total_bytes": release.total_bytes,
+                    "index_sha256": release.index_sha256,
+                    "tiles": release.tiles,
+                }
+                with self.state_lock:
+                    self.publishes.append(record)
+                    self.stats["publishes_total"] += 1
+                    self._log(
+                        f"发布完成 {record['version']}：{record['tile_count']} 张瓦片，"
+                        f"共 {record['total_bytes']:,} 字节（索引 {record['index_bytes']:,} / "
+                        f"瓦片 {record['tiles_bytes']:,}）",
+                        "ok",
+                    )
+                    self._persist_locked()
+                # 台账提交后立即切换受检版本，并启动新版核验轮次；
+                # 此后探针只认新版的核验结果。
+                self.readiness.publish_completed(record["version"])
+                return copy.deepcopy(record)
+            except BaseException:
+                if readiness_started:
+                    self.readiness.publish_aborted()
+                raise
 
     def _reject_write(self) -> None:
         with self.state_lock:
@@ -669,6 +689,7 @@ class DrillEngine:
             return {
                 "time": _now_iso(),
                 "settings": dict(self.settings),
+                "readiness": self.readiness.snapshot(),
                 "stop": stop_public,
                 "volumes": {
                     "tiles": {

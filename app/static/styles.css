@@ -166,6 +166,16 @@ input[type="number"]:focus, .select:focus { border-color: var(--primary); box-sh
 .reason-box { border-radius: 10px; padding: 12px 14px; margin: 8px 0; font-size: 13px; border: 1px solid; }
 .reason-fail { color: #fecaca; background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.4); }
 .reason-ok { color: #bbf7d0; background: rgba(52,211,153,.08); border-color: rgba(52,211,153,.35); }
+.reason-warn { color: #fde68a; background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.35); }
+
+.readiness-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 1080px) { .readiness-grid { grid-template-columns: 1fr; } }
+.readiness-inject h3 { font-size: 13px; margin: 0 0 10px; color: var(--muted); }
+.readiness-kv { grid-template-columns: 1fr; margin-bottom: 0; }
+.readiness-kv .v { max-width: 70%; word-break: break-all; }
+.ready-fault-switch { align-self: flex-end; padding-bottom: 10px; }
+.st-ready { color: var(--ok); background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.35); }
+.st-notready { color: var(--err); background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.35); }
 
 .event-log { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .event-item { display: flex; gap: 8px; padding: 6px 8px; border-radius: 7px; background: rgba(255,255,255,.02); border-left: 3px solid var(--border); }

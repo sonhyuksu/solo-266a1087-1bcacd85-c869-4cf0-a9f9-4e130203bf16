@@ -85,9 +85,22 @@ spec:
             - name: state-pvc
               mountPath: /data/state
           readinessProbe:
-            httpGet: { path: /api/health, port: 8000 }
+            # 就绪：核验两个卷的 current 指针、索引摘要与每张瓦片摘要均与
+            # 台账最后一次完成的发布一致，且距核验完成未满 8 秒才 200；
+            # 慢盘/核验未完成时应用在 200m 内返回 503（超时上限 1s）。
+            httpGet: { path: /api/ready, port: 8000 }
             initialDelaySeconds: 2
             periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+            successThreshold: 1
+          livenessProbe:
+            # 进程存活仍由原健康接口报告：只检查进程能否响应，不做卷核验。
+            httpGet: { path: /api/health, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
       volumes:
         - name: tiles-pvc
           persistentVolumeClaim: { claimName: map-tiles-pvc }

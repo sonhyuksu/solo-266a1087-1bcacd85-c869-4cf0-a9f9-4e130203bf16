@@ -23,6 +23,8 @@ services:
       - index-pvc:/data/pvc-index
       - drill-state:/data/state
     restart: unless-stopped
+    # 容器健康检查仍用原存活接口 /api/health（不做卷核验）；
+    # 就绪语义由 /api/ready 提供（真实 K8s 的 readinessProbe 使用它）。
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status==200 else 1)"]
       interval: 5s

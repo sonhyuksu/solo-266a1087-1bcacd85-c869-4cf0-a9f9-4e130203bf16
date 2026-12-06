@@ -1,16 +1,16 @@
 {
   "base_url": "http://127.0.0.1:8123",
-  "generated_at": "2026-12-06T03:53:47",
+  "generated_at": "2026-12-06T18:27:50",
   "checks_total": 54,
   "checks_passed": 54,
   "timings_s": {
-    "wait_terminal_G0001_s": 0.93,
-    "gold_group_total_s": 0.94,
-    "wait_terminal_G0002_s": 2.47,
-    "interleave_group_total_s": 4.02,
-    "deadline_client_observed_s": 1.01,
-    "wait_terminal_G0003_s": 1.24,
-    "expiry_group_total_s": 2.57,
+    "wait_terminal_G0001_s": 1.07,
+    "gold_group_total_s": 1.08,
+    "wait_terminal_G0002_s": 2.31,
+    "interleave_group_total_s": 4.03,
+    "deadline_client_observed_s": 1.02,
+    "wait_terminal_G0003_s": 1.23,
+    "expiry_group_total_s": 2.56,
     "wait_terminal_G0004_s": 1.85
   },
   "versions": {
@@ -25,19 +25,19 @@
     "G0001": {
       "status": "completed",
       "pinned": "v0002",
-      "stop_ms": 102.5,
+      "stop_ms": 102.8,
       "readable": true
     },
     "G0002": {
       "status": "completed",
       "pinned": "v0003",
-      "stop_ms": 1203.2,
+      "stop_ms": 1207.4,
       "rejected": 1
     },
     "G0003": {
       "status": "failed",
       "code": "version_not_pinned_by_deadline",
-      "stop_ms": 1000.3
+      "stop_ms": 1000.4
     },
     "G0004": {
       "status": "failed",
@@ -51,7 +51,7 @@
     {
       "name": "首次发布 201",
       "ok": true,
-      "detail": "status=201 body={\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"832e471b0c3a1ecc98826b722781c404e6d2e191384401a98a80db7d59529dd0\",\"published_at\":\"2026-12-06T03:53:36+00:00\",\"seq\":1,\"tile_count\":85,\"tiles\":["
+      "detail": "status=201 body={\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"b6b0ad8736f778e08a8db737d732aa730b9f1a35c769ae99b0451b714bd2e295\",\"published_at\":\"2026-12-06T18:27:39+00:00\",\"seq\":1,\"tile_count\":85,\"tiles\":["
     },
     {
       "name": "第二次发布版本递增",
@@ -71,7 +71,7 @@
     {
       "name": "创建旧快照组 201",
       "ok": true,
-      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T03:53:37+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0002，记为固定目标\",\"t\":\""
+      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T18:27:40+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0002，记为固定目标\",\"t\":\""
     },
     {
       "name": "旧组最终 completed",
@@ -91,7 +91,7 @@
     {
       "name": "旧组试读 200",
       "ok": true,
-      "detail": "{\"ok\":true,\"trial_read\":{\"bytes\":{\"copied_total\":84825,\"snapshot_total\":84825},\"created_at\":\"2026-12-06T03:53:37+00:00\",\"group_id\":\"G0001\",\"index\":{\"map_name\":\"GSB 演练地图\",\"max_zoom\":3,\"published_at\":\"2"
+      "detail": "{\"ok\":true,\"trial_read\":{\"bytes\":{\"copied_total\":84825,\"snapshot_total\":84825},\"created_at\":\"2026-12-06T18:27:40+00:00\",\"group_id\":\"G0001\",\"index\":{\"map_name\":\"GSB 演练地图\",\"max_zoom\":3,\"published_at\":\"2"
     },
     {
       "name": "旧组固定版本=发起时最后完成发布",
@@ -101,7 +101,7 @@
     {
       "name": "旧组校验全部通过",
       "ok": true,
-      "detail": "{\"index_present\": true, \"index_sha256\": \"27a80cb7e8d2189e254c5de43c47f2436710344860ebe538ec27582fb0da3205\", \"index_sha_match\": true, \"index_version_match\": true, \"manifest_tile_count\": 85, \"mismatches\": [], \"ok\": true, \"pinned_version\": \"v0002\", \"tiles_checked\": 85, \"tiles_ok\": 85, \"tiles_total\": 85}"
+      "detail": "{\"index_present\": true, \"index_sha256\": \"ee9ee840b6342d025c35a83fd48623b65f6f7a8f3f7a0c2f0bdc6bbc8e226e0a\", \"index_sha_match\": true, \"index_version_match\": true, \"manifest_tile_count\": 85, \"mismatches\": [], \"ok\": true, \"pinned_version\": \"v0002\", \"tiles_checked\": 85, \"tiles_ok\": 85, \"tiles_total\": 85}"
     },
     {
       "name": "旧组瓦片字节与台账 SHA256 一致",
@@ -121,7 +121,7 @@
     {
       "name": "创建交错场景组 G_A 201",
       "ok": true,
-      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T03:53:38+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0003，记为固定目标\",\"t\":\""
+      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T18:27:42+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0003，记为固定目标\",\"t\":\""
     },
     {
       "name": "停写期间发布被拒绝(409 write_stopped)",
@@ -136,7 +136,7 @@
     {
       "name": "写入恢复后、快照拷贝期间交错发布 V4 成功",
       "ok": true,
-      "detail": "{\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"63b36e820a3a6cb3554ade7906f0c592677b0f16440e925324fb74b1904b62d8\",\"published_at\":\"2026-12-06T03:53:39+"
+      "detail": "{\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"7bc4eb683a806d838f09ce5a2891aeb541516ac24f03a7ceba67344a94255709\",\"published_at\":\"2026-12-06T18:27:43+"
     },
     {
       "name": "交错发布版本为 V4",
@@ -151,7 +151,7 @@
     {
       "name": "停写时长被记录且约等于固定模拟耗时(1.2s)",
       "ok": true,
-      "detail": "duration_ms=1203.2"
+      "detail": "duration_ms=1207.4"
     },
     {
       "name": "停写未触发到点强制",
@@ -166,7 +166,7 @@
     {
       "name": "G_A 试读 200",
       "ok": true,
-      "detail": "{\"ok\":true,\"trial_read\":{\"bytes\":{\"copied_total\":168348,\"snapshot_total\":168348},\"created_at\":\"2026-12-06T03:53:38+00:00\",\"group_id\":\"G0002\",\"index\":{\"map_name\":\"GSB 演练地图\",\"max_zoom\":3,\"published_at\":"
+      "detail": "{\"ok\":true,\"trial_read\":{\"bytes\":{\"copied_total\":168348,\"snapshot_total\":168348},\"created_at\":\"2026-12-06T18:27:42+00:00\",\"group_id\":\"G0002\",\"index\":{\"map_name\":\"GSB 演练地图\",\"max_zoom\":3,\"published_at\":"
     },
     {
       "name": "G_A 索引/瓦片均对应 V3（发起时最后完成发布）",
@@ -191,12 +191,12 @@
     {
       "name": "到期场景组 G_B 已创建",
       "ok": true,
-      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T03:53:43+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0005，记为固定目标\",\"t\":\""
+      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T18:27:46+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0005，记为固定目标\",\"t\":\""
     },
     {
       "name": "截止定时器到点强制恢复写入",
       "ok": true,
-      "detail": "stop={'active': False, 'deadline_at': '2026-12-06T03:53:44+00:00', 'duration_ms': 1000.3, 'duration_ms_live': None, 'expired': True, 'forced': True, 'group_id': 'G0003', 'limit_s': 1.0, 'pinned': False, 'rejected_writes': 0, 'started_at': '2026-12-06T03:53:43+00:00'}"
+      "detail": "stop={'active': False, 'deadline_at': '2026-12-06T18:27:47+00:00', 'duration_ms': 1000.4, 'duration_ms_live': None, 'expired': True, 'forced': True, 'group_id': 'G0003', 'limit_s': 1.0, 'pinned': False, 'rejected_writes': 0, 'started_at': '2026-12-06T18:27:46+00:00'}"
     },
     {
       "name": "客户端观测到约 1s 到期（容差 0.7~2.2s）",
@@ -206,7 +206,7 @@
     {
       "name": "到点恢复后发布成功（写入恢复）",
       "ok": true,
-      "detail": "{\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"aa70939a5fab2063306a6b9dc91e54e08162a0fa2993dc27da421e9ad1b3c07d\",\"published_at\":\"2026-12-06T03:53:44+"
+      "detail": "{\"ok\":true,\"publish\":{\"index_bytes\":15887,\"index_sha256\":\"30e4c493e72fe326d8778d4b5e4733c367ee7177c59db8326d711650c6f7cd4a\",\"published_at\":\"2026-12-06T18:27:47+"
     },
     {
       "name": "G_B 失败",
@@ -231,7 +231,7 @@
     {
       "name": "G_B 停写时长按上限记录（约 1000ms）",
       "ok": true,
-      "detail": "ms=1000.3"
+      "detail": "ms=1000.4"
     },
     {
       "name": "到期失败后旧组 G_OLD 仍可试读且仍为 V2",
@@ -246,7 +246,7 @@
     {
       "name": "单卷失败场景组 G_C 已创建",
       "ok": true,
-      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T03:53:45+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0006，记为固定目标\",\"t\":\""
+      "detail": "{\"group\":{\"bytes\":{\"copied_total\":0,\"snapshot_total\":0},\"created_at\":\"2026-12-06T18:27:49+00:00\",\"error\":null,\"error_code\":null,\"events\":[{\"level\":\"info\",\"msg\":\"发起双卷快照；快照发起时最后完成发布为 v0006，记为固定目标\",\"t\":\""
     },
     {
       "name": "G_C 失败",

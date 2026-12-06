@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import json
-import os
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, jsonify, render_template, request, send_file, make_response
 
 from . import config, storage
 from .engine import DrillEngine, DrillError
@@ -29,6 +28,7 @@ def create_app() -> Flask:
 
     @app.get("/api/health")
     def health():
+        # 进程存活探测：不做任何卷/台账核验，只要进程能响应即 200。
         return jsonify({
             "ok": True,
             "service": "map-snapshot-drill",
@@ -36,6 +36,37 @@ def create_app() -> Flask:
             "index_root": str(config.INDEX_ROOT),
             "state_dir": str(config.STATE_DIR),
         })
+
+    @app.get("/api/ready")
+    def ready():
+        # Kubernetes 就绪探测：核验结果通过且未满 8 秒才 200，否则 503。
+        result = engine.readiness.probe()
+        response = make_response(
+            jsonify(result), 200 if result["ready"] else 503
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Ready-Reason"] = str(result["reason"])
+        response.headers["X-Ready-Version"] = str(result["inspected_version"] or "-")
+        return response
+
+    # ------------------------------------------------------------------ #
+    # 值班员：为“下一轮核验”设置延时 / 瓦片读取故障，并查看核验详情
+    # ------------------------------------------------------------------ #
+    @app.post("/api/readiness/injection")
+    def api_readiness_injection():
+        body = request.get_json(silent=True) or {}
+        pending = engine.set_readiness_injection(body)
+        return jsonify({"ok": True, "pending_injection": pending})
+
+    @app.post("/api/readiness/verify")
+    def api_readiness_verify():
+        body = request.get_json(silent=True) or {}
+        result = engine.readiness.refresh(body.get("wait_ms", 800.0))
+        return jsonify({"ok": True, "verification": result})
+
+    @app.get("/api/readiness")
+    def api_readiness():
+        return jsonify(engine.readiness.snapshot())
 
     # ------------------------------------------------------------------ #
     # 总状态

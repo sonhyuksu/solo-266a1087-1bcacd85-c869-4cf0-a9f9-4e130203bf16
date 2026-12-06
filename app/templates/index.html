@@ -109,6 +109,56 @@
     </article>
   </section>
 
+  <!-- 就绪探针核验与一次性故障注入 -->
+  <article class="card" id="readiness-card">
+    <div class="card-head">
+      <h2>🩺 就绪探针核验 <code>/api/ready</code></h2>
+      <span class="tag" id="ready-tag">—</span>
+      <div class="head-actions">
+        <span class="stat-pill" id="ready-version">受检版本：—</span>
+        <span class="stat-pill" id="ready-age">核验龄：—</span>
+      </div>
+    </div>
+    <p class="hint">
+      每次核验以发布台账中最后一次完成的发布为受检版本：两个卷的 current 指针须指向它，
+      索引 SHA256 与每张瓦片的大小 / SHA256 须与台账一致；核验通过且距核验完成未满 8 秒，
+      探针才返回 200。同版并发探针共用一轮核验，每次最多等 200ms，超时未通过即 503。
+      进程存活仍由 <code>/api/health</code> 报告。
+    </p>
+    <div class="readiness-grid">
+      <div class="readiness-state">
+        <div id="ready-reason" class="reason-box reason-ok">等待状态…</div>
+        <div class="kv readiness-kv">
+          <div><span class="k">最近一轮核验</span><span class="v mono" id="ready-round">—</span></div>
+          <div><span class="k">核验耗时</span><span class="v mono" id="ready-duration">—</span></div>
+          <div><span class="k">索引摘要</span><span class="v mono" id="ready-index">—</span></div>
+          <div><span class="k">瓦片摘要</span><span class="v mono" id="ready-tiles">—</span></div>
+          <div><span class="k">探针统计</span><span class="v mono" id="ready-probes">—</span></div>
+          <div><span class="k">最近探针</span><span class="v mono" id="ready-last-probe">—</span></div>
+        </div>
+      </div>
+      <div class="readiness-inject">
+        <h3>下一轮核验的一次性注入</h3>
+        <div class="form-row">
+          <label class="field">
+            <span>核验延时（毫秒，模拟慢盘）</span>
+            <input id="ready-delay" type="number" min="0" max="30000" step="100" value="0">
+          </label>
+          <label class="switch ready-fault-switch">
+            <input id="ready-fault" type="checkbox"><span>注入瓦片读取故障</span>
+          </label>
+        </div>
+        <div class="form-row">
+          <button id="btn-ready-apply" class="btn btn-secondary btn-sm">应用到下一轮核验</button>
+          <button id="btn-ready-clear" class="btn btn-ghost btn-sm">清除注入</button>
+          <button id="btn-ready-verify" class="btn btn-primary btn-sm">立即核验一次</button>
+        </div>
+        <p class="hint" id="ready-inject-hint">注入只作用于下一轮核验，轮次结束即清空；失败轮次结束后，后续探针会自动触发新一轮并恢复。</p>
+        <pre class="json-preview" id="ready-checks-preview">尚未核验</pre>
+      </div>
+    </div>
+  </article>
+
   <!-- 快照组列表 -->
   <article class="card">
     <div class="card-head">

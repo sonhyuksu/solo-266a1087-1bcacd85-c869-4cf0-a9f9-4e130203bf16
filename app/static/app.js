@@ -203,7 +203,19 @@ function renderEvents(d) {
 }
 function renderTopStatus(d) {
   const hb = $("health-badge");
-  hb.className = "badge badge-ok"; hb.textContent = "服务在线";
+  const r = d.readiness;
+  if (r && r.state === "ready") {
+    hb.className = "badge badge-ok";
+    hb.textContent = `就绪 · ${r.version} 核验通过（${Math.round(r.verified_age_ms || 0)}ms 前）`;
+  } else if (r && (r.state === "publish_in_progress" || r.state === "verification_running")) {
+    hb.className = "badge badge-warn";
+    hb.textContent = `未就绪 · ${r.message}`;
+  } else if (r) {
+    hb.className = "badge badge-err";
+    hb.textContent = `未就绪 · ${r.message}`;
+  } else {
+    hb.className = "badge badge-ok"; hb.textContent = "服务在线";
+  }
   const sb = $("stop-badge");
   if (d.stop && d.stop.active) {
     sb.className = "badge badge-stop";
@@ -217,9 +229,87 @@ function renderTopStatus(d) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 渲染：就绪探针核验
+// ---------------------------------------------------------------------------
+function renderReadiness(d) {
+  const r = d.readiness;
+  if (!r) return;
+
+  const tag = $("ready-tag");
+  const ready = r.state === "ready";
+  tag.className = `tag ${ready ? "st-ready" : "st-notready"}`;
+  tag.textContent = ready ? "就绪 200" : "未就绪 503";
+
+  $("ready-version").textContent = `受检版本：${r.version || "—"}`;
+  const age = r.verified_age_ms;
+  $("ready-age").textContent = `核验龄：${
+    age == null ? "—" : `${age.toFixed(0)}ms / ${r.fresh_window_s}s`}`;
+
+  const reason = $("ready-reason");
+  reason.className = `reason-box ${
+    ready ? "reason-ok" : (r.state === "verification_running" || r.state === "publish_in_progress") ? "reason-warn" : "reason-fail"}`;
+  reason.innerHTML = `<b>${esc(r.state)}</b> · ${esc(r.message)}` +
+    (r.publishing ? ' <span class="status-pill st-running">发布进行中</span>' : "");
+
+  const latest = r.latest;
+  $("ready-round").textContent = latest
+    ? `#${latest.round_id} · ${latest.version} · ${latest.ok ? "通过" : "未通过"}${
+        latest.finished_at ? ` · ${shortTime(latest.finished_at)}` : " · 进行中"}`
+    : "—";
+  $("ready-duration").textContent = latest && latest.duration_ms != null
+    ? `核验 ${fmtMs(latest.duration_ms)}` : "—";
+
+  const c = latest ? (latest.checks || {}) : {};
+  $("ready-index").textContent = c.index_sha256
+    ? `${c.index_sha256.slice(0, 12)}… ${c.index_sha_match ? "= 台账" : "≠ 台账"}${
+        c.index_present ? "" : "（缺失）"}`
+    : "—";
+  $("ready-tiles").textContent = c.tiles_total
+    ? `${c.tiles_ok || 0}/${c.tiles_total} 通过${
+        (c.mismatches || []).length ? ` · ${c.mismatches.length} 处不符` : ""}`
+    : "—";
+
+  const ps = r.stats || {};
+  $("ready-probes").textContent =
+    `探针 ${ps.probes_total || 0}（200 ${ps.probes_ready || 0} / 503 ${ps.probes_not_ready || 0}）` +
+    ` · 共用轮次 ${ps.probes_shared_round || 0} · 轮次 ${ps.rounds_started || 0}`;
+  const lp = r.last_probe;
+  $("ready-last-probe").textContent = lp
+    ? `${lp.status} · ${lp.reason} · ${fmtMs(lp.elapsed_ms)} · 轮 #${lp.round_id ?? "—"}`
+    : "—";
+
+  const checksPreview = latest && latest.finished_at
+    ? {
+        round_id: latest.round_id,
+        version: latest.version,
+        ok: latest.ok,
+        error_code: latest.error_code,
+        error: latest.error,
+        pointers: { tiles: c.tiles_pointer_version, index: c.index_pointer_version },
+        index_sha256: c.index_sha256,
+        index_sha_match: c.index_sha_match,
+        tiles_ok: c.tiles_ok,
+        tiles_total: c.tiles_total,
+        mismatches: c.mismatches,
+        injection: latest.injection,
+      }
+    : { note: "尚无已完成的核验轮次" };
+  $("ready-checks-preview").textContent = JSON.stringify(checksPreview, null, 2);
+
+  const pending = r.pending_injection || {};
+  const applied = r.last_applied_injection;
+  $("ready-inject-hint").innerHTML = pending.delay_ms || pending.tile_read_fault
+    ? `已挂起：延时 <b>${Math.round(pending.delay_ms)}ms</b>，读故障 <b>${pending.tile_read_fault ? "开" : "关"}</b>（等待下一轮消费）`
+    : applied
+      ? `上一轮注入：延时 <b>${Math.round(applied.delay_ms || 0)}ms</b>，读故障 <b>${applied.tile_read_fault ? "开" : "关"}</b>（轮 #${applied.round_id}，已清空）`
+      : "注入只作用于下一轮核验，轮次结束即清空；失败轮次结束后，后续探针会自动触发新一轮并恢复。";
+}
+
 function render(d) {
   state.data = d;
   renderTopStatus(d);
+  renderReadiness(d);
   renderVolumes(d);
   renderPublishes(d);
   renderGroups(d);
@@ -340,6 +430,55 @@ $("btn-trial-read").addEventListener("click", () => {
 });
 $("read-group-select").addEventListener("change", (e) => { state.selectedGid = e.target.value; });
 $("btn-refresh").addEventListener("click", poll);
+
+// 就绪核验的一次性注入 / 立即核验
+$("btn-ready-apply").addEventListener("click", async () => {
+  try {
+    const pending = await api("/api/readiness/injection", {
+      method: "POST",
+      body: JSON.stringify({
+        delay_ms: Number($("ready-delay").value) || 0,
+        tile_read_fault: $("ready-fault").checked,
+      }),
+    });
+    toast(
+      `已设置下一轮核验：延时 ${Math.round(pending.pending_injection.delay_ms)}ms，` +
+      `读故障 ${pending.pending_injection.tile_read_fault ? "开" : "关"}`,
+      "warn",
+    );
+    await poll();
+  } catch (e) {
+    toast(`设置注入失败：${e.message}`, "err", 6000);
+  }
+});
+$("btn-ready-clear").addEventListener("click", async () => {
+  try {
+    await api("/api/readiness/injection", { method: "POST", body: JSON.stringify({ clear: true }) });
+    $("ready-delay").value = 0;
+    $("ready-fault").checked = false;
+    toast("已清除下一轮核验的注入", "ok");
+    await poll();
+  } catch (e) {
+    toast(`清除注入失败：${e.message}`, "err", 6000);
+  }
+});
+$("btn-ready-verify").addEventListener("click", async () => {
+  const btn = $("btn-ready-verify");
+  btn.disabled = true;
+  try {
+    const { verification } = await api("/api/readiness/verify", {
+      method: "POST", body: JSON.stringify({ wait_ms: 5000 }),
+    });
+    const round = verification.round || {};
+    toast(
+      `核验轮 #${round.round_id} ${round.ok ? "通过" : `未通过（${round.error_code || "未知"}）`}`,
+      round.ok ? "ok" : "err", 6000,
+    );
+    await poll();
+  } catch (e) {
+    toast(`核验失败：${e.message}`, "err", 6000);
+  } finally { btn.disabled = false; }
+});
 
 document.addEventListener("click", (e) => {
   const readBtn = e.target.closest("[data-read]");

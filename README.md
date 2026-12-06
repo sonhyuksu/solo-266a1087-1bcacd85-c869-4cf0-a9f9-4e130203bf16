@@ -69,6 +69,11 @@ python3 -m app.server          # Flask 自带服务器，监听 0.0.0.0:8000
 全局**中间副本峰值字节**与当前中间副本字节（`staging/` 计量）、
 每组可展开的事件日志和校验 JSON。
 
+页面新增“🩺 就绪探针核验”卡片：显示 `/api/ready` 的 200/503 状态、受检版本、
+核验龄、最近轮次与核验耗时、两卷指针实际版本、索引 / 瓦片摘要比对结果、
+探针统计；值班员可在此设置**下一轮核验**的延时（慢盘）或瓦片读取故障，
+查看受检版本与未就绪原因。顶部徽章同时显示存活与就绪状态。
+
 ## 3. 实现要点
 
 ```
@@ -78,10 +83,15 @@ app/
                组副本哈希校验、试读路径安全解析（正则 + resolve 防穿越）
   engine.py    DrillEngine：发布台账、全局停写会话 + threading.Timer 截止、
                快照组状态机、双卷并行任务、失败判定、JSON 持久化、试读聚合
-  server.py    Flask 路由 / API / 错误码 / 页面与文件服务
+  readiness.py 就绪核验：以最后完成发布为受检版本，核验两卷 current 指针、
+               索引摘要与每张瓦片摘要；后台轮次 + 同版共享 + 200ms 探针预算、
+               8 秒有效期、一次性慢盘/读故障注入
+  server.py    Flask 路由 / API / 错误码 / 页面与文件服务（/api/health 存活、
+               /api/ready 就绪）
   templates/index.html, static/app.js, static/styles.css
-scripts/selftest.py  端到端自测（可自启临时服务，也可 --base-url 打 Compose）
-deploy/k8s.yaml      真实双 PVC 拓扑参考
+scripts/selftest.py      端到端自测（可自启临时服务，也可 --base-url 打 Compose）
+scripts/readiness_test.py 就绪探针专项自测（慢盘 / 换版 / 读故障恢复）
+deploy/k8s.yaml      真实双 PVC 拓扑参考（含 readinessProbe 与 livenessProbe）
 Dockerfile / docker-compose.yml / requirements.txt
 ```
 
@@ -113,12 +123,37 @@ Dockerfile / docker-compose.yml / requirements.txt
   重叠发起返回 409 `stop_already_active`）；每组两个卷任务并行，多组可并行
   复制，字节计量线程安全。状态变更经 `RLock` 并原子写 JSON。
 
+### 就绪探针（`/api/ready`，Kubernetes readiness）
+
+进程存活由 `/api/health` 报告（不做任何卷校验，能响应即 200），K8s
+`livenessProbe` 用它；就绪由 `/api/ready` 报告，K8s `readinessProbe` 用它：
+
+- **受检版本**：每次核验都取发布台账**最后一次完成的发布**。发布进行中
+  （两个 `current.json` 正在切换）探针直接 503；发布台账提交完成后立即
+  作废旧版结果并启动新版核验，之后的探针只认新版。
+- **核验内容**：瓦片卷与索引卷的 `current.json` 必须都指向受检版本；索引
+  文件 SHA256 必须等于台账记录；索引清单版本 / 瓦片数与台账一致；逐张
+  瓦片读取并比对大小 + SHA256。
+- **通过条件**：核验通过且距**核验完成**未满 8 秒（`FRESH_WINDOW_S`）。
+  超过 8 秒后结果作废，下一次探针会触发新一轮核验，等待预算内完成才 200。
+- **并发共享 + 200ms 预算**：同一受检版本的并发探针只共用一轮核验；每个
+  HTTP 探针最多在条件变量上等 200ms（`PROBE_WAIT_S`），到时仍无有效通过
+  结果即 503，不占用请求线程执行慢核验（核验在后台线程跑）。
+- **值班员注入**：页面“就绪探针核验”卡片可设置**下一轮**核验延时（模拟
+  慢盘）或瓦片读取故障；注入被下一轮消费后立即清空，失败轮次结束后后续探针
+  自动触发新一轮并恢复。页面同时展示受检版本、最近轮次、未通过原因、
+  两卷指针实际版本、探针统计。
+
 ### HTTP API 摘要
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 健康检查 |
-| `GET` | `/api/state` | 全量状态：卷指针、发布台账、组列表、事件、停写会话、字节统计 |
+| `GET` | `/api/health` | 存活检查：只确认进程可响应，不做卷核验（K8s livenessProbe） |
+| `GET` | `/api/ready` | 就绪检查：当前发布核验通过且未满 8 秒才 200，否则 503（K8s readinessProbe） |
+| `POST` | `/api/readiness/injection` | 为**下一轮**核验设置延时 / 瓦片读取故障；`{"delay_ms":1200,"tile_read_fault":true}`，`{"clear":true}` 清除 |
+| `POST` | `/api/readiness/verify` | 运维手动触发一轮核验并等待结果（`{"wait_ms":800}`） |
+| `GET` | `/api/readiness` | 核验状态：受检版本、最近轮次、未通过原因、注入、探针统计 |
+| `GET` | `/api/state` | 全量状态：卷指针、发布台账、组列表、事件、停写会话、就绪核验、字节统计 |
 | `POST` | `/api/publish` | 发布新版；body `{"slow_ms":0}`；停写中 409 |
 | `POST` | `/api/settings` | 更新默认停写上限 / 固定延迟 |
 | `POST` | `/api/groups` | 发起双卷快照；body 见下 |
@@ -169,23 +204,57 @@ python3 scripts/selftest.py --base-url http://localhost:8000   # 打 Compose 起
 通过；`docker-compose.yml` 经 YAML 解析（1 个服务、3 个卷、3 个挂载）与
 Dockerfile 关键指令静态核对通过。
 
+### 就绪探针专项实测（`scripts/readiness_test.py`）
+
+```bash
+python3 scripts/readiness_test.py                              # 自启 Waitress 临时服务
+python3 scripts/readiness_test.py --base-url http://localhost:8000  # 打 Compose
+```
+
+用真实 HTTP（Waitress 12 线程）覆盖 39 项断言，写 `readiness-report.json`。
+本次运行 **39/39 PASS**，关键实测：
+
+| 场景 | 配置 / 操作 | 实测 |
+| --- | --- | --- |
+| 基线 | 无发布 → 发布 v0001 | 无发布 503 `no_completed_publish`；`/api/health` 始终 200；发布后首次探针 **200**（5.6ms，核验已由发布完成事件启动），受检版本 v0001，核验龄 < 8s |
+| 慢盘 | 注入 `delay_ms=1200`，等有效期 8.11s 过期后 8 个并发探针 | 8 个全部 **503 `verification_pending`**，单探针耗时 **202.6–205.9ms**（200ms 等待预算 + 网络），全部共用 **轮次 #2**；注入被该轮消费并清空；1.2s 后探针恢复 200 |
+| 核验中换版 | 慢轮进行中发布 v0002 | 发布成功；v0001 的旧轮结束后探针 200 的 `verified_version` 仍是 **v0002**，且来自 v0002 自己的轮次；受检版本立即切到 v0002 |
+| 瓦片读故障 | 注入 `tile_read_fault` | 故障轮失败 `tile_read_fault`，差异明细为 `2/1/1.png: injected_read_fault`；该轮结束后首探针 503 `verification_failed` 并带原因；下一条探针触发无注入的新轮，**自动恢复 200** |
+| 指针不一致 | 人为把索引卷 current 改回 v0001 | 探针 503；原因 `current_pointer_mismatch`，记录两卷实际指针（瓦片 v0002 / 索引 v0001）；指针修复后恢复 200 |
+| 统计 | — | 本轮 22 次探针：200 5 次 / 503 17 次、共用轮次 14 次、核验轮 8 次（5 通过 / 3 失败）；`/api/health` 在未就绪期间仍 200 |
+
+另外做了 4 线程并发探针 × 10 次连续发布的冒烟：240 次探针无异常，所有 200
+结果的 `verified_version` 与 `inspected_version` 一致。
+
 ## 5. 已知边界 / 未完成项（如实说明）
 
-1. **本沙箱没有 Docker 守护进程、无 root/sudo 且禁止用户命名空间**，因此
-   未能在交付环境里真正执行 `docker compose up` 与构建镜像；Compose 文件、
-   Dockerfile 已做语法/结构校验，应用已用 Dockerfile 中同一 WSGI 入口
-   （`python -m waitress app.server:app`）在本机实测通过。在有 Docker 的
-   机器上 `docker compose up --build` 即可复现全部自测（也可再跑
-   `python3 scripts/selftest.py --base-url http://localhost:8000`）。
-2. 快照是**本地目录复制的演练模型**（staging 中间副本 → rename 组副本），
+1. **本沙箱没有 Docker 守护进程（`docker` 命令不存在）、无 root/sudo 且禁止
+   用户命名空间**，因此未能在交付环境里真正执行 `docker compose up --build`；
+   Compose 文件、K8s 清单已做 YAML 解析与结构断言，应用已用 Dockerfile 中
+   同一 WSGI 入口（`python -m waitress app.server:app`）在本机实测通过。
+   在有 Docker 的机器上 `docker compose up --build` 即可复现全部自测（也可再跑
+   `python3 scripts/selftest.py --base-url http://localhost:8000` 与
+   `python3 scripts/readiness_test.py --base-url http://localhost:8000`）。
+2. 就绪核验是**应用进程内的轮次调度**：同版并发探针共用一轮依赖单进程
+   （与当前单副本演练、单进程 JSON 状态一致）。多副本部署时每个 Pod 各自
+   核验、各自返回结果；若要多 Pod 共享一轮核验需另加协调层（未实现）。
+3. 核验直接以“最后一次完成的发布”为准，不读组副本；发布进行中（`publish_started`
+   到 `publish_completed`）探针一律 503，属于有意的保守语义。若进程在发布
+   中途崩溃，卷上可能留下半写版本目录，但 `current.json` 原子切换保证指针
+   只会指向完整版本；重启后探针会按台账重新核验并如实返回 503。
+4. “慢盘 / 读故障”是页面可控的**注入模拟**（延时 sleep 与指定瓦片读取失败），
+   不是真实磁盘故障注入；真实慢盘由核验耗时体现，但不会让 `/api/ready`
+   超过 200ms 预算（超预算一律 503）。
+5. 快照是**本地目录复制的演练模型**（staging 中间副本 → rename 组副本），
    没有对接真实 Kubernetes CSI `VolumeSnapshot` / 快照控制器；“快照耗时”
    与“成败”是页面可注入的模拟参数，用于编排演练与故障演示。
-3. 停写是**应用级屏障**（HTTP 发布返回 409 + 引擎状态位 + 截止定时器），
+6. 停写是**应用级屏障**（HTTP 发布返回 409 + 引擎状态位 + 截止定时器），
    不是存储卷级 freeze；真实环境中应配合快照前的文件系统 freeze / CSI
    一致性快照。
-4. 状态持久化为单进程 JSON（`state/drill.json`），按单副本演练设计；
+7. 状态持久化为单进程 JSON（`state/drill.json`），按单副本演练设计；
    进程重启后仍在 running 的组会被标记 `interrupted_by_restart`，
-   残留 staging 中间副本启动时清理。
-5. 未做浏览器自动化截图（环境无浏览器）；前端逻辑经 Node 语法检查与
+   残留 staging 中间副本启动时清理。就绪核验轮次不持久化，重启后由首个
+   探针或发布事件重新触发。
+8. 未做浏览器自动化截图（环境无浏览器）；前端逻辑经 `node --check` 与
    全部 API 联调验证，页面 HTML/JS/CSS 均由 Flask 正常返回。
-6. 按要求本次只交付工作区改动，**未创建 git commit**；如需提交可再执行。
+9. 按要求本次只交付工作区改动，**未创建 git commit**；如需提交可再执行。
